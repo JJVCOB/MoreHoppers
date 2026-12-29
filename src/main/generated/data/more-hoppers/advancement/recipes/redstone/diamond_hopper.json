@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "more-hoppers:diamond_hopper"
+        "recipes": "more-hoppers:diamond_hopper"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

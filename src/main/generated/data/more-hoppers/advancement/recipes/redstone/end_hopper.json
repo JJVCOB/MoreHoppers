@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "more-hoppers:end_hopper"
+        "recipes": "more-hoppers:end_hopper"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

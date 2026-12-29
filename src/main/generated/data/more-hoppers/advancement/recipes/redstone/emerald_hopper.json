@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "more-hoppers:emerald_hopper"
+        "recipes": "more-hoppers:emerald_hopper"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "more-hoppers:netherite_hopper_smithing"
+        "recipes": "more-hoppers:netherite_hopper_smithing"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
