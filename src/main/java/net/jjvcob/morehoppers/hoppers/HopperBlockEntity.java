@@ -1,6 +1,7 @@
 package net.jjvcob.morehoppers.hoppers;
 
 import net.jjvcob.morehoppers.ModBlockEntities;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -33,12 +34,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity implements Hopper {
+public class HopperBlockEntity extends RandomizableContainerBlockEntity implements Hopper {
 
-    // CUSTOM SETTINGS FOR NEW HOPPERS
-    public static final int MOVE_ITEM_SPEED = 1; //Base is 8
-    private static final Component DEFAULT_NAME = Component.translatable("container.netherite_hopper");
-    // CUSTOM SETTINGS FOR NEW HOPPERS
 
     private static final int[][] CACHED_SLOTS = new int[54][];
     private NonNullList<ItemStack> items = NonNullList.withSize(5, ItemStack.EMPTY);
@@ -46,8 +43,8 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
     private long tickedGameTime;
     private Direction facing;
 
-    public NetheriteHopperBlockEntity(BlockPos blockPos, BlockState blockState) {
-        super(ModBlockEntities.NETHERITE_HOPPER_BLOCK_ENTITY, blockPos, blockState);
+    public HopperBlockEntity(BlockPos blockPos, BlockState blockState) {
+        super(ModBlockEntities.HOPPER, blockPos, blockState);
         this.facing = blockState.getValue(HopperBlock.FACING);
     }
 
@@ -93,15 +90,15 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
     @Override
     public void setBlockState(BlockState blockState) {
         super.setBlockState(blockState);
-        this.facing = blockState.getValue(NetheriteHopperBlock.FACING);
+        this.facing = blockState.getValue(HopperBlock.FACING);
     }
 
     @Override
     protected Component getDefaultName() {
-        return DEFAULT_NAME;
+        return Component.translatable("container." + BuiltInRegistries.BLOCK.getKey(this.getBlockState().getBlock()).getPath());
     }
 
-    public static void pushItemsTick(Level level, BlockPos blockPos, BlockState blockState, NetheriteHopperBlockEntity hopperBlockEntity) {
+    public static void pushItemsTick(Level level, BlockPos blockPos, BlockState blockState, HopperBlockEntity hopperBlockEntity) {
         hopperBlockEntity.cooldownTime--;
         hopperBlockEntity.tickedGameTime = level.getGameTime();
         if (!hopperBlockEntity.isOnCooldown()) {
@@ -111,25 +108,30 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
     }
 
     private static boolean tryMoveItems(
-            Level level, BlockPos blockPos, BlockState blockState, NetheriteHopperBlockEntity hopperBlockEntity, BooleanSupplier booleanSupplier
+            Level level, BlockPos blockPos, BlockState blockState, HopperBlockEntity hopperBlockEntity, BooleanSupplier booleanSupplier
     ) {
         if (level.isClientSide()) {
             return false;
         } else {
-            if (!hopperBlockEntity.isOnCooldown() && (Boolean)blockState.getValue(NetheriteHopperBlock.ENABLED)) {
-                boolean bl = false;
-                if (!hopperBlockEntity.isEmpty()) {
-                    bl = ejectItems(level, blockPos, hopperBlockEntity);
-                }
+            if (!hopperBlockEntity.isOnCooldown() && (Boolean)blockState.getValue(HopperBlock.ENABLED)) {
+                int movesPerTick = hopperBlockEntity.getTier().movesPerTick();
+                for (int i = 0; i < movesPerTick; i++) {
+                    boolean bl = false;
+                    if (!hopperBlockEntity.isEmpty()) {
+                        bl = ejectItems(level, blockPos, hopperBlockEntity);
+                    }
 
-                if (!hopperBlockEntity.inventoryFull()) {
-                    bl |= booleanSupplier.getAsBoolean();
-                }
+                    if (!hopperBlockEntity.inventoryFull()) {
+                        bl |= booleanSupplier.getAsBoolean();
+                    }
 
-                if (bl) {
-                    hopperBlockEntity.setCooldown(MOVE_ITEM_SPEED);
-                    setChanged(level, blockPos, blockState);
-                    return true;
+                    if (bl) {
+                        hopperBlockEntity.setCooldown(hopperBlockEntity.nextMoveItemSpeed(level));
+                        setChanged(level, blockPos, blockState);
+                        if (i == movesPerTick - 1) {
+                            return true;
+                        }
+                    }
                 }
             }
 
@@ -147,7 +149,7 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
         return true;
     }
 
-    private static boolean ejectItems(Level level, BlockPos blockPos, NetheriteHopperBlockEntity hopperBlockEntity) {
+    private static boolean ejectItems(Level level, BlockPos blockPos, HopperBlockEntity hopperBlockEntity) {
         Container container = getAttachedContainer(level, blockPos, hopperBlockEntity);
         if (container == null) {
             return false;
@@ -332,13 +334,13 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
             }
 
             if (bl) {
-                if (bl2 && container2 instanceof NetheriteHopperBlockEntity hopperBlockEntity && !hopperBlockEntity.isOnCustomCooldown()) {
+                if (bl2 && container2 instanceof HopperBlockEntity hopperBlockEntity && !hopperBlockEntity.isOnCustomCooldown()) {
                     int k = 0;
-                    if (container instanceof NetheriteHopperBlockEntity hopperBlockEntity2 && hopperBlockEntity.tickedGameTime >= hopperBlockEntity2.tickedGameTime) {
+                    if (container instanceof HopperBlockEntity hopperBlockEntity2 && hopperBlockEntity.tickedGameTime >= hopperBlockEntity2.tickedGameTime) {
                         k = 1;
                     }
 
-                    hopperBlockEntity.setCooldown(MOVE_ITEM_SPEED - k);
+                    hopperBlockEntity.setCooldown(hopperBlockEntity.moveItemSpeed() - k);
                 }
 
                 container2.setChanged();
@@ -349,7 +351,7 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
     }
 
     @Nullable
-    private static Container getAttachedContainer(Level level, BlockPos blockPos, NetheriteHopperBlockEntity hopperBlockEntity) {
+    private static Container getAttachedContainer(Level level, BlockPos blockPos, HopperBlockEntity hopperBlockEntity) {
         return getContainerAt(level, blockPos.relative(hopperBlockEntity.facing));
     }
 
@@ -424,6 +426,22 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
         return true;
     }
 
+    /** The tier configured for the block this entity sits in. */
+    public HopperTier getTier() {
+        return HopperTiers.get(this.getBlockState().getBlock());
+    }
+
+    /** Base transfer cooldown for this hopper's tier. */
+    public int moveItemSpeed() {
+        return getTier().moveItemSpeed();
+    }
+
+    /** Transfer cooldown for the next move, randomized if the tier asks for it. */
+    public int nextMoveItemSpeed(Level level) {
+        HopperTier tier = getTier();
+        return tier.moveItemSpeed() + (tier.randomSpeedRange() > 0 ? level.getRandom().nextInt(tier.randomSpeedRange()) : 0);
+    }
+
     private void setCooldown(int i) {
         this.cooldownTime = i;
     }
@@ -433,7 +451,7 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
     }
 
     private boolean isOnCustomCooldown() {
-        return this.cooldownTime > MOVE_ITEM_SPEED;
+        return this.cooldownTime > this.moveItemSpeed();
     }
 
     @Override
@@ -446,7 +464,7 @@ public class NetheriteHopperBlockEntity extends RandomizableContainerBlockEntity
         this.items = nonNullList;
     }
 
-    public static void entityInside(Level level, BlockPos blockPos, BlockState blockState, Entity entity, NetheriteHopperBlockEntity hopperBlockEntity) {
+    public static void entityInside(Level level, BlockPos blockPos, BlockState blockState, Entity entity, HopperBlockEntity hopperBlockEntity) {
         if (entity instanceof ItemEntity itemEntity
                 && !itemEntity.getItem().isEmpty()
                 && entity.getBoundingBox().move(-blockPos.getX(), -blockPos.getY(), -blockPos.getZ()).intersects(hopperBlockEntity.getSuckAabb())) {
